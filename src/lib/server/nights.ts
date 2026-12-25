@@ -717,15 +717,30 @@ export function nextNight(
 	};
 }
 
-/** Suggestions drawn for a night that has not started yet. A night watched early is no secret. */
+/**
+ * Films drawn as a surprise for a night that has not started yet; none in a group
+ * that reveals immediately. A night watched early is no secret. Whatever a member
+ * can see must treat these exactly like open films: any difference, even a film
+ * that is missing, tells them what was drawn.
+ */
 export function unrevealedDrawnIds(db: DB, groupId: string, now: Date): Set<string> {
+	const group = db
+		.select({ settings: groups.settings })
+		.from(groups)
+		.where(eq(groups.id, groupId))
+		.get();
+	const settings = groupSettings(group?.settings);
 	return new Set(
 		db
-			.select({ suggestionId: movieNights.suggestionId, scheduledAt: movieNights.scheduledAt })
+			.select({
+				suggestionId: movieNights.suggestionId,
+				status: movieNights.status,
+				scheduledAt: movieNights.scheduledAt
+			})
 			.from(movieNights)
 			.where(and(eq(movieNights.groupId, groupId), eq(movieNights.status, 'drawn')))
 			.all()
-			.filter((n) => n.suggestionId !== null && n.scheduledAt.getTime() > now.getTime())
+			.filter((n) => n.suggestionId !== null && !isResultVisible(settings, n, now))
 			.map((n) => n.suggestionId as string)
 	);
 }

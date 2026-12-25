@@ -203,7 +203,9 @@
 			<!-- Disabled, with the reason beside it: a greyed-out button alone
 			     leaves people guessing. -->
 			<p class="min-w-0 text-sm text-base-content/70">
-				{t(data.locale, 'pool.count_full', { max: data.max })}
+				{data.withdrawPaused
+					? t(data.locale, 'pool.count', { used: data.used, max: data.max })
+					: t(data.locale, 'pool.count_full', { max: data.max })}
 			</p>
 			<button type="button" class="btn min-h-12 shrink-0" disabled>
 				<Plus class="size-4" strokeWidth={2.5} />{t(data.locale, 'pool.add')}
@@ -221,6 +223,12 @@
 			</a>
 		{/if}
 	</div>
+
+	{#if data.withdrawPaused && data.pool.some((entry) => entry.mine)}
+		<p class="mb-4 text-sm text-base-content/70">
+			{t(data.locale, 'pool.error.withdraw_paused')}
+		</p>
+	{/if}
 
 	{#if data.pool.length === 0}
 		<EmptyState
@@ -343,7 +351,7 @@
 			{#if entry.status === 'open' && (entry.isNew || shownNew.has(entry.suggestionId))}
 				<NewBadge label={t(data.locale, 'new.badge')} class="absolute top-2 right-2 shadow-sm" />
 			{/if}
-			{#if entry.mine && entry.status === 'open'}
+			{#if entry.mine && entry.status === 'open' && !data.withdrawPaused}
 				<!-- A 48px tap area around a 32px chip: easy to hit, small on the poster.
 					     Neutral like the "Yours" badge, not red: a trigger stays low-key.
 					     The focus ring has a light gap so it shows on any poster. -->

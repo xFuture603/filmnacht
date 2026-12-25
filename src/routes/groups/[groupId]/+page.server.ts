@@ -8,7 +8,7 @@ import {
 } from '$lib/server/groups';
 import { createInvite } from '$lib/server/invites';
 import { rateLimit } from '$lib/server/rate-limit';
-import { nextNight } from '$lib/server/nights';
+import { nextNight, unrevealedDrawnIds } from '$lib/server/nights';
 import { visiblePool } from '$lib/server/pool';
 import { nightsToRate } from '$lib/server/ratings';
 import { visit } from '$lib/server/seen';
@@ -30,14 +30,12 @@ export const load: PageServerLoad = ({ locals, params }) => {
 		closes: formatDay(n.closesAt, getTimezone(db), locals.locale)
 	}));
 	const day = (at: Date) => formatDay(at, getTimezone(db), locals.locale);
-	const entries = visiblePool(db, params.groupId, user.id, group.settings.resultVisible).map(
-		(entry) => ({
-			...entry,
-			isNew: newIds.has(entry.suggestionId),
-			drawnFor: entry.night && !entry.night.watched ? day(entry.night.scheduledAt) : null,
-			watchedOn: entry.night?.watched ? day(entry.night.scheduledAt) : null
-		})
-	);
+	const entries = visiblePool(db, params.groupId, user.id).map((entry) => ({
+		...entry,
+		isNew: newIds.has(entry.suggestionId),
+		drawnFor: entry.night && !entry.night.watched ? day(entry.night.scheduledAt) : null,
+		watchedOn: entry.night?.watched ? day(entry.night.scheduledAt) : null
+	}));
 	return {
 		group,
 		members: listMembers(db, params.groupId),
@@ -50,7 +48,8 @@ export const load: PageServerLoad = ({ locals, params }) => {
 			when: formatShortWhen(next.scheduledAt, getTimezone(db), locals.locale)
 		},
 		used: countOpenSuggestions(db, params.groupId, user.id),
-		max: group.settings.maxOpenSuggestions
+		max: group.settings.maxOpenSuggestions,
+		withdrawPaused: unrevealedDrawnIds(db, params.groupId, new Date()).size > 0
 	};
 };
 

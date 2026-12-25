@@ -200,6 +200,7 @@
 	"pool.error.bad_title": "Bitte gib einen Filmtitel ein.",
 	"pool.error.not_found": "Dieser Vorschlag ist nicht von dir oder existiert nicht mehr.",
 	"pool.error.already_drawn": "Dieser Film wurde schon gezogen und kann nicht zurückgezogen werden.",
+	"pool.error.withdraw_paused": "Ein Film wurde gezogen. Du kannst Filme wieder zurückziehen, sobald der Abend beginnt.",
 	"pool.minutes": "{n} Min.",
 	"add.title": "Film zu {group} hinzufügen",
 	"add.search_heading": "Suchen",

@@ -202,6 +202,7 @@
 	"pool.error.bad_title": "Please enter a film title.",
 	"pool.error.not_found": "That suggestion is not yours, or no longer exists.",
 	"pool.error.already_drawn": "That film has already been drawn and cannot be withdrawn.",
+	"pool.error.withdraw_paused": "A film has been drawn. You can withdraw films again once the night starts.",
 	"pool.minutes": "{n} min",
 	"add.title": "Add a film to {group}",
 	"add.search_heading": "Search",

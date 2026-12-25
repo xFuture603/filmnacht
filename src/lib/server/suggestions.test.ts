@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { applyMigrations, createDb, type DB } from './db/client';
 import {
 	DEFAULT_GROUP_SETTINGS,
+	groups,
 	movieNights,
 	movies,
 	suggestions,
@@ -16,6 +17,7 @@ import {
 	TITLE_MAX,
 	withdrawSuggestion
 } from './suggestions';
+import { drawForNight, scheduleNight } from './nights';
 import { createUser } from './users';
 import { eq } from 'drizzle-orm';
 
@@ -301,6 +303,21 @@ describe('countOpenSuggestions', () => {
 		expect(countOpenSuggestions(db, groupId, ada)).toBe(1);
 		addSuggestion(db, { groupId: other, userId: ada, movie: arrival, settings });
 		expect(countOpenSuggestions(db, groupId, ada)).toBe(1);
+	});
+});
+
+describe('the cap while a draw is a surprise', () => {
+	it('stays full, so a freed slot cannot tell the suggester their film was drawn', () => {
+		const capped: GroupSettings = { ...settings, resultVisible: 'on_night', maxOpenSuggestions: 1 };
+		db.update(groups).set({ settings: capped }).where(eq(groups.id, groupId)).run();
+		addSuggestion(db, { groupId, userId: ada, movie: dune, settings: capped });
+		const scheduledAt = new Date(Date.now() + 86_400_000);
+		const night = scheduleNight(db, { groupId, userId: ada, scheduledAt, location: null });
+		expect(drawForNight(db, night, ada).ok).toBe(true);
+		expect(addSuggestion(db, { groupId, userId: ada, movie: arrival, settings: capped })).toEqual({
+			ok: false,
+			reason: 'cap_reached'
+		});
 	});
 });
 

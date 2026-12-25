@@ -33,7 +33,8 @@ function body(
 	next: unknown = null,
 	used = 0,
 	drawn: unknown[] = [],
-	form: unknown = null
+	form: unknown = null,
+	withdrawPaused = false
 ) {
 	return render(Page, {
 		props: {
@@ -47,6 +48,7 @@ function body(
 				toRate: [],
 				next,
 				used,
+				withdrawPaused,
 				max: 3
 			} as never,
 			form: form as never
@@ -139,6 +141,20 @@ describe('with every suggestion used', () => {
 		const html = body([], [], null, 2);
 		expect(html).toContain('href="/groups/g1/add"');
 		expect(html).toContain('2 of 3 suggestions used');
+	});
+});
+
+describe('while a surprise draw pauses withdrawing', () => {
+	const html = body([entry({ mine: true })], [], null, 3, [], null, true);
+
+	it('offers no withdraw button and says why', () => {
+		expect(html).not.toContain('action="?/withdraw"');
+		expect(html).toContain('You can withdraw films again once the night starts.');
+	});
+
+	it('does not suggest withdrawing a film to free a slot', () => {
+		expect(html).toContain('3 of 3 suggestions used');
+		expect(html).not.toContain('Withdraw one to add another');
 	});
 });
 

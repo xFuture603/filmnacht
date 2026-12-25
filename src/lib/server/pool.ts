@@ -1,44 +1,33 @@
 import { and, eq } from 'drizzle-orm';
 import type { DB } from './db/client';
-import { groups, movies, suggestions } from './db/schema';
-import { groupSettings } from './group-settings';
+import { movies, suggestions } from './db/schema';
 import { unrevealedDrawnIds } from './nights';
 import { listPool } from './suggestions';
 
-type ResultVisible = 'immediately' | 'on_night';
-
 /**
- * With `resultVisible: 'on_night'` the film drawn for a night still to come is
- * a surprise, and a pool entry badged "drawn" would give it away. It is left
- * out of the pool until the night starts, not merely unbadged: withdrawing it
- * would answer "already drawn" and say the same thing.
+ * The pool as members see it. A film drawn as a surprise stays in it, looking open,
+ * until its night starts: badging it "drawn" or leaving it out would both give it
+ * away.
  */
-export function visiblePool(
-	db: DB,
-	groupId: string,
-	viewerId: string,
-	resultVisible: ResultVisible,
-	now = new Date()
-) {
-	const pool = listPool(db, groupId, viewerId);
-	if (resultVisible === 'immediately') return pool;
-	const hidden = unrevealedDrawnIds(db, groupId, now);
-	return pool.filter((entry) => !hidden.has(entry.suggestionId));
+export function visiblePool(db: DB, groupId: string, viewerId: string, now = new Date()) {
+	const secret = unrevealedDrawnIds(db, groupId, now);
+	return listPool(db, groupId, viewerId).map((entry) =>
+		secret.has(entry.suggestionId) ? { ...entry, status: 'open' as const, night: null } : entry
+	);
 }
 
 /**
- * A film's page exists exactly while the pool lists it: the same rule, so the
- * page can never show a surprise the pool is keeping.
+ * A film's page exists exactly while the pool lists it: the same rule, so a page
+ * that is gone can never give away a surprise the pool is keeping.
  */
 export function pooledFilm(
 	db: DB,
 	groupId: string,
 	viewerId: string,
 	suggestionId: string,
-	resultVisible: ResultVisible,
 	now = new Date()
 ) {
-	const listed = visiblePool(db, groupId, viewerId, resultVisible, now).some(
+	const listed = visiblePool(db, groupId, viewerId, now).some(
 		(entry) => entry.suggestionId === suggestionId
 	);
 	if (!listed) return null;
@@ -65,19 +54,7 @@ export function pooledFilm(
  * about the group, its members or how they voted.
  */
 export function filmPreview(db: DB, groupId: string, suggestionId: string) {
-	const group = db
-		.select({ settings: groups.settings })
-		.from(groups)
-		.where(eq(groups.id, groupId))
-		.get();
-	if (!group) return null;
-	const film = pooledFilm(
-		db,
-		groupId,
-		'',
-		suggestionId,
-		groupSettings(group.settings).resultVisible
-	);
+	const film = pooledFilm(db, groupId, '', suggestionId);
 	return film && previewOf(film);
 }
 

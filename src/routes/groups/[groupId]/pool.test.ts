@@ -69,16 +69,84 @@ describe('the pool and a surprise draw', () => {
 		expect(data.drawn[0].status).toBe('drawn');
 	});
 
-	it('leaves the drawn film out until the night when the group keeps it a surprise', async () => {
-		// The night page withholds the title; a "drawn" badge in the pool would
-		// give the same secret away.
-		db.update(groups)
-			.set({ settings: { ...DEFAULT_GROUP_SETTINGS, resultVisible: 'on_night' } })
-			.where(eq(groups.id, groupId))
-			.run();
-		const data = await poolFor(ada);
-		expect(data.pool).toHaveLength(1);
-		expect(data.drawn).toHaveLength(0);
+	describe('kept a surprise', () => {
+		// Anything that differs between the drawn film and the others gives it away.
+		const withdraw = (userId: string, suggestionId: string) => {
+			const body = new FormData();
+			body.set('suggestionId', suggestionId);
+			return actions.withdraw({
+				params: { groupId },
+				locals: { user: { id: userId, displayName: 'x', isAdmin: false }, locale: 'en' },
+				request: new Request('http://localhost', { method: 'POST', body })
+			} as never);
+		};
+		const startNight = () =>
+			db
+				.update(movieNights)
+				.set({ scheduledAt: new Date(Date.now() - 60_000) })
+				.run();
+
+		beforeEach(() => {
+			db.update(groups)
+				.set({ settings: { ...DEFAULT_GROUP_SETTINGS, resultVisible: 'on_night' } })
+				.where(eq(groups.id, groupId))
+				.run();
+		});
+
+		it('keeps the drawn film in the pool, looking like every other film', async () => {
+			for (const viewer of [ada, grace]) {
+				const data = await poolFor(viewer);
+				expect(data.pool.map((e: PoolEntry & { isNew: boolean }) => e.title)).toEqual([
+					'Arrival',
+					'Dune'
+				]);
+				expect(data.drawn).toHaveLength(0);
+				const [a, b] = data.pool.map((e: PoolEntry & { isNew: boolean }) => ({
+					...e,
+					suggestionId: '',
+					title: ''
+				}));
+				expect(a).toEqual(b);
+			}
+		});
+
+		it('still marks the drawn film as new', async () => {
+			db.update(memberships)
+				.set({ joinedAt: new Date(Date.now() - 3_600_000) })
+				.run();
+			expect((await poolFor(ada)).pool.map((e: PoolEntry & { isNew: boolean }) => e.isNew)).toEqual(
+				[true, true]
+			);
+		});
+
+		it('still counts it towards what its suggester has used', async () => {
+			expect((await poolFor(grace)).used).toBe(2);
+		});
+
+		it('gives the same answer when withdrawing any film', async () => {
+			const data = await poolFor(grace);
+			expect(data.withdrawPaused).toBe(true);
+			for (const entry of data.pool) {
+				expect(await withdraw(grace, entry.suggestionId)).toMatchObject({
+					status: 400,
+					data: { error: 'pool.error.withdraw_paused' }
+				});
+			}
+			expect((await poolFor(grace)).pool).toHaveLength(2);
+		});
+
+		it('reveals the film and allows withdrawing again once the night starts', async () => {
+			startNight();
+			const data = await poolFor(grace);
+			expect(data.drawn).toHaveLength(1);
+			expect(data.used).toBe(1);
+			expect(data.withdrawPaused).toBe(false);
+			expect(await withdraw(grace, data.pool[0].suggestionId)).toEqual({ withdrawn: true });
+		});
+	});
+
+	it('never pauses withdrawing when the group reveals immediately', async () => {
+		expect((await poolFor(grace)).withdrawPaused).toBe(false);
 	});
 });
 

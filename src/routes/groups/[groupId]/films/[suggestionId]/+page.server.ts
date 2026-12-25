@@ -19,13 +19,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	}
 	const user = locals.user;
 	const group = requireMember(db, user.id, params.groupId);
-	const film = pooledFilm(
-		db,
-		params.groupId,
-		user.id,
-		params.suggestionId,
-		group.settings.resultVisible
-	);
+	const film = pooledFilm(db, params.groupId, user.id, params.suggestionId);
 	// A member may know this film was here; +error.svelte tells them apart from
 	// someone outside the group, who gets the invitation page.
 	if (!film) error(404, 'gone');

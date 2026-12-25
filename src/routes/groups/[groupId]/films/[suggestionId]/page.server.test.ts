@@ -109,8 +109,9 @@ describe('the film page', () => {
 		expect(await status(open(ada, foreign))).toBe(404);
 	});
 
-	it('404s for a film drawn for an upcoming surprise night', async () => {
+	it('keeps the page of a film drawn for an upcoming surprise night, as if nothing happened', async () => {
 		const id = suggest(DUNE);
+		const before = (await open(ada, id)).film;
 		db.update(groups)
 			.set({ settings: { ...DEFAULT_GROUP_SETTINGS, resultVisible: 'on_night' } })
 			.where(eq(groups.id, groupId))
@@ -122,7 +123,7 @@ describe('the film page', () => {
 			location: null
 		});
 		drawForNight(db, night, ada);
-		expect(await status(open(ada, id))).toBe(404);
+		expect((await open(ada, id)).film).toEqual(before);
 	});
 
 	it('tells a member whose film has gone apart from an outsider, who learns nothing', async () => {
@@ -171,7 +172,7 @@ describe('the film page', () => {
 			expect(await signedOut(id)).toMatchObject({ preview: null });
 		});
 
-		it('keeps a surprise: nothing for a film drawn for a night still to come', async () => {
+		it('keeps a surprise: a drawn film previews like any other', async () => {
 			const id = suggest(DUNE);
 			db.update(groups)
 				.set({ settings: { ...DEFAULT_GROUP_SETTINGS, resultVisible: 'on_night' } })
@@ -184,7 +185,7 @@ describe('the film page', () => {
 				location: null
 			});
 			drawForNight(db, night, ada);
-			expect(await signedOut(id)).toMatchObject({ preview: null });
+			expect(await signedOut(id)).toMatchObject({ preview: { title: 'Dune (2021)' } });
 		});
 	});
 

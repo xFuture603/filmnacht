@@ -1,6 +1,7 @@
-import { and, eq, gt, isNull, ne, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm';
 import type { DB } from './db/client';
 import { memberships, movieNights, suggestions } from './db/schema';
+import { unrevealedDrawnIds } from './nights';
 
 /**
  * "New since your last visit" for a group's Films and Nights tabs. Nothing is
@@ -36,14 +37,16 @@ type Membership = ReturnType<typeof membership>;
 
 function newIdsFor(db: DB, userId: string, groupId: string, m: Membership, tab: Tab): string[] {
 	if (tab === 'pool') {
+		const secret = [...unrevealedDrawnIds(db, groupId, new Date())];
 		return db
 			.select({ id: suggestions.id })
 			.from(suggestions)
 			.where(
 				and(
 					eq(suggestions.groupId, groupId),
-					// Drawn films are left out, so a count never gives away a surprise draw.
-					eq(suggestions.status, 'open'),
+					// Drawn films are left out, except a surprise: a count that drops
+					// would give it away.
+					or(eq(suggestions.status, 'open'), inArray(suggestions.id, secret)),
 					gt(suggestions.createdAt, m.poolSeenAt ?? m.joinedAt),
 					// `!=` alone is NULL for a wildcard film, which would drop it.
 					or(isNull(suggestions.suggestedBy), ne(suggestions.suggestedBy, userId))

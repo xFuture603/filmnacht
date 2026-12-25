@@ -3,6 +3,7 @@ import type { DB } from './db/client';
 import { movieNights, movies, suggestions, type GroupSettings } from './db/schema';
 import { dedupeKey } from './dedupe';
 import { findOrCreateMovie, type MovieInput } from './movies';
+import { unrevealedDrawnIds } from './nights';
 
 export const TITLE_MAX = 200;
 
@@ -27,7 +28,9 @@ export type PoolEntry = {
 	night: { scheduledAt: Date; watched: boolean } | null;
 };
 
+/** A surprise draw still counts: a freed slot would tell its suggester. */
 export function countOpenSuggestions(db: DB, groupId: string, userId: string): number {
+	const secret = [...unrevealedDrawnIds(db, groupId, new Date())];
 	return db
 		.select({ id: suggestions.id })
 		.from(suggestions)
@@ -35,7 +38,7 @@ export function countOpenSuggestions(db: DB, groupId: string, userId: string): n
 			and(
 				eq(suggestions.groupId, groupId),
 				eq(suggestions.suggestedBy, userId),
-				eq(suggestions.status, 'open')
+				or(eq(suggestions.status, 'open'), inArray(suggestions.id, secret))
 			)
 		)
 		.all().length;
@@ -138,7 +141,7 @@ export function withdrawSuggestion(
 	userId: string,
 	groupId: string,
 	suggestionId: string
-): 'ok' | 'not_found' | 'already_drawn' {
+): 'ok' | 'not_found' | 'already_drawn' | 'withdraw_paused' {
 	return db.transaction(() => {
 		const row = db
 			.select({ status: suggestions.status, suggestedBy: suggestions.suggestedBy })
@@ -148,6 +151,8 @@ export function withdrawSuggestion(
 		// Someone else's suggestion is "not found", not "forbidden" — the pool is
 		// anonymous, so confirming it exists would say more than it should.
 		if (!row || row.suggestedBy !== userId) return 'not_found' as const;
+		// Refused for every film alike: refusing only the drawn one would name it.
+		if (unrevealedDrawnIds(db, groupId, new Date()).size > 0) return 'withdraw_paused' as const;
 		if (row.status !== 'open') return 'already_drawn' as const;
 		db.update(suggestions)
 			.set({ status: 'withdrawn' })

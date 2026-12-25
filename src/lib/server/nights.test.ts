@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyMigrations, createDb, type DB } from '$lib/server/db/client';
-import { DEFAULT_GROUP_SETTINGS, movieNights } from '$lib/server/db/schema';
+import { DEFAULT_GROUP_SETTINGS, groups, movieNights } from '$lib/server/db/schema';
 import { addMember, createGroup, leaveGroup } from '$lib/server/groups';
 import { addSuggestion, listPool } from '$lib/server/suggestions';
 import { createUser } from '$lib/server/users';
@@ -636,6 +636,13 @@ describe('isResultVisible', () => {
 });
 
 describe('unrevealedDrawnIds', () => {
+	beforeEach(() => {
+		db.update(groups)
+			.set({ settings: { ...DEFAULT_GROUP_SETTINGS, resultVisible: 'on_night' } })
+			.where(eq(groups.id, groupId))
+			.run();
+	});
+
 	it('lists films drawn for nights still to come, and only those', () => {
 		addSuggestion(db, {
 			groupId,
@@ -649,6 +656,10 @@ describe('unrevealedDrawnIds', () => {
 
 		expect([...unrevealedDrawnIds(db, groupId, new Date())]).toEqual([drawn.suggestionId]);
 		expect(unrevealedDrawnIds(db, groupId, new Date(LATER.getTime() + 1000)).size).toBe(0);
+
+		// Nothing is a secret in a group that reveals immediately.
+		db.update(groups).set({ settings: DEFAULT_GROUP_SETTINGS }).where(eq(groups.id, groupId)).run();
+		expect(unrevealedDrawnIds(db, groupId, new Date()).size).toBe(0);
 	});
 
 	it('reveals a film once its night is marked watched, even before it starts', () => {
