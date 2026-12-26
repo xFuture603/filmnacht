@@ -323,6 +323,25 @@ describe('the next night card, compact', () => {
 		expect(form).toMatch(/value="yes"[^>]*class="[^"]*tab-active/);
 	});
 
+	it('says drawn or watched under the title, in place of the year and runtime', () => {
+		const html = body([entry({ suggestionId: 'p' })], [], null, 0, [
+			entry({ suggestionId: 'a', status: 'drawn', drawnFor: '27 Dec' }),
+			entry({ suggestionId: 'b', status: 'drawn', watchedOn: '1 Oct' }),
+			entry({ suggestionId: 'c', status: 'drawn' })
+		]);
+		const [pooled, ...drawn] = html.split('<li class="group/tile').slice(1);
+		expect(pooled).toContain('2021 · 155 min');
+		// mt-auto: pushed to the tile's foot, so a row's lines stay level under any title.
+		const status =
+			/line-clamp-2[\s\S]*<p class="mt-auto text-sm[^"]*">(?:\s|<!--[^>]*-->)*(Drawn · 27 Dec|Watched · 1 Oct|Already watched)/;
+		expect(drawn.map((tile) => tile.match(status)?.[1])).toEqual([
+			'Drawn · 27 Dec',
+			'Watched · 1 Oct',
+			'Already watched'
+		]);
+		for (const tile of drawn) expect(tile).not.toMatch(/2021|155 min/);
+	});
+
 	it('sets badges at 14px, never the 12px small size', () => {
 		const html = body([entry({ mine: true })], [], next(null), 0, [
 			entry({ suggestionId: 'd1', status: 'drawn', watchedOn: '24 Oct' })

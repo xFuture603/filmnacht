@@ -371,29 +371,31 @@
 				</form>
 			{/if}
 		</div>
-		<div class="flex min-w-0 flex-col items-start">
+		<div class="flex min-w-0 flex-1 flex-col items-start">
 			<p class="line-clamp-2 font-bold break-words">
 				<a
 					class="after:absolute after:inset-0 after:rounded-box hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-base-content"
 					href="/groups/{data.group.groupId}/films/{entry.suggestionId}">{entry.title}</a
 				>
 			</p>
-			<p class="text-sm text-base-content/70">
-				{entry.year ?? ''}{entry.runtime
-					? ` · ${t(data.locale, 'pool.minutes', { n: entry.runtime })}`
-					: ''}
-			</p>
-			{#if entry.drawnFor}
-				<!-- h-auto + whitespace-normal: wrap rather than spill past the column. -->
-				<span class="mt-1 badge h-auto py-0.5 whitespace-normal badge-neutral"
-					>{t(data.locale, 'pool.drawn_for', { when: entry.drawnFor })}</span
-				>
-			{:else if entry.watchedOn}
-				<span class="mt-1 badge h-auto py-0.5 whitespace-normal badge-neutral"
-					>{t(data.locale, 'pool.watched_on', { when: entry.watchedOn })}</span
-				>
-			{:else if entry.status === 'drawn'}
-				<span class="mt-1 badge badge-neutral">{t(data.locale, 'pool.drawn')}</span>
+			{#if entry.status === 'drawn'}
+				<!-- When it was or will be watched matters here, not year and runtime: the
+				     film's page has those. mt-auto keeps a row level under any title. -->
+				<p class="mt-auto text-sm text-base-content/70">
+					{#if entry.drawnFor}
+						{t(data.locale, 'pool.drawn_for', { when: entry.drawnFor })}
+					{:else if entry.watchedOn}
+						{t(data.locale, 'pool.watched_on', { when: entry.watchedOn })}
+					{:else}
+						{t(data.locale, 'pool.drawn')}
+					{/if}
+				</p>
+			{:else}
+				<p class="text-sm text-base-content/70">
+					{entry.year ?? ''}{entry.runtime
+						? ` · ${t(data.locale, 'pool.minutes', { n: entry.runtime })}`
+						: ''}
+				</p>
 			{/if}
 		</div>
 	</li>
